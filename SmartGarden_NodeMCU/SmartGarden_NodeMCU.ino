@@ -25,7 +25,7 @@
  *  KULLANILAN KÜTÜPHANELEr:
  *  - ESP8266WiFi.h          : WiFi bağlantısı (Built-in)
  *  - FirebaseESP8266.h      : Firebase Realtime DB
- *    → Kütüphane Adı: "Firebase Arduino Client Library for ESP8266 and ESP32"
+ *    → Kütüphane Adı: "Firebase ESP8266 Client" (FirebaseESP8266.h bu kütüphanededir)
  *    → Yazar: Mobizt
  *    → Arduino IDE Library Manager'dan yükle
  *  - SoftwareSerial.h       : Arduino UART (Built-in)
@@ -59,7 +59,10 @@
 #define WIFI_PASSWORD       "WIFI_SIFRENIZ"
 
 // --- Firebase Bilgileri ---
-// Firebase Console → Project Settings → General → Web API Key
+// FIREBASE_HOST : Realtime Database adresi, başında "https://" ve sonunda "/" olmadan
+// FIREBASE_AUTH : Firebase Console → Project Settings → Service accounts →
+//                 Database secrets bölümündeki gizli anahtar (Web API Key DEĞİL)
+// Gerçek bilgileri girdikten sonra bu dosyayı GitHub'a göndermeyin.
 #define FIREBASE_HOST       "PROJE_ADINIZ-default-rtdb.firebaseio.com"
 #define FIREBASE_AUTH       "FIREBASE_DATABASE_SECRET_KEY"
 
