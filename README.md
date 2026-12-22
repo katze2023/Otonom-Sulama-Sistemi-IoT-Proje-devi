@@ -224,7 +224,8 @@ garden/
 ├── pump/      active, systemState, faultMask, faultCount, timestamp
 ├── system/    status, nodeID, firmwareVersion, wifiSSID, wifiRSSI, uptimeSeconds,
 │              totalPackets, failedPackets, firebaseWrites, successRate, freeHeap, timestamp
-├── alerts/    gasAlert, waterLowAlert, sensorFaultAlert, wifiLostAlert, anyAlert, timestamp
+├── alerts/    gasAlert, waterLowAlert, sensorFaultAlert, pumpOvertimeAlert,
+│              wifiLostAlert, anyAlert, timestamp
 └── history/   {otomatik-id}/ temperature, humidity, soilMoisture, waterLevel,
                               pumpActive, faultMask, state, timestamp
 ```
@@ -277,19 +278,22 @@ Yükleme sırasında D10 ve D11 kablolarını çıkarmanız gerekmez. NodeMCU il
 - Arduino tarafında 3 saniyede bir sensör değerlerini, sulama koşullarını ve karar gerekçesini gösteren bir tablo görürsünüz.
 - NodeMCU tarafında `[CPL] Paket ayrıştırıldı` ve `[CLL] Sensör verisi Firebase'e yazıldı.` satırları görünmelidir.
 - Firebase Console'da `garden` düğümünün dolduğunu kontrol edin.
-- NodeMCU'daki mavi LED Wi-Fi'ye bağlanınca 3 kez, her başarılı Firebase yazmasında da 1 kez yanıp söner.
+- NodeMCU'daki mavi LED Wi-Fi'ye bağlanmaya çalışırken yanıp söner, bağlanınca 3 kez, her başarılı Firebase yazmasında da 1 kez yanıp söner.
 
 ## 10. Bilinen sorunlar ve yapılacaklar
 
-Kod incelenirken fark edilen ama **henüz düzeltilmemiş** noktalar. Bunlar kodun davranışını değiştireceği için ayrıca karar verilecek:
+### Düzeltilenler
 
-1. **NodeMCU sıcaklığı yanlış okuyor.** `cpl_extractField` fonksiyonu `"T:"` anahtarını metnin başından arar. Paketteki ilk `"T:"` ise `PKT:` alanının içindedir, bu yüzden Firebase'e sıcaklık yerine paket numarası yazılır. Çözüm: anahtarı alan sınırıyla birlikte (`",T:"` gibi) aramak.
-2. **Wi-Fi'ye bağlanırken LED yanıp sönmüyor.** LED ters mantıkla (LOW = açık) çalıştığı için `hal_setLED(!digitalRead(PIN_STATUS_LED))` satırı durumu değiştirmez. Doğrusu `hal_setLED(digitalRead(PIN_STATUS_LED))`.
-3. **Pompa aşırı çalışma uyarısı buluta gitmiyor.** Arduino `0x40` bitini gönderiyor, ancak NodeMCU'daki `pumpOvertimeAlert` alanı hiç hesaplanmıyor ve `alerts` düğümüne yazılmıyor.
-4. **Röle tetikleme yönü kontrol edilmeli.** Kod röleyi `HIGH` ile açıyor. Kullanılan röle modülü `LOW` ile tetikleniyorsa pompa açılışta çalışmaya başlar. Böyle bir modülde `hal_setRelay` ve `hal_initPins` içindeki seviyeler ters çevrilmelidir.
-5. **"Kararsız sensör" durumu hiç bildirilmiyor.** `shl_checkAnalogSensor` içinde `SENSOR_UNSTABLE` atandıktan hemen sonra durum `SENSOR_OK` ile eziliyor.
-6. **Geçmiş kayıtları sınırsız büyüyor.** `history` düğümüne 10 saniyede bir kayıt eklendiği için günde yaklaşık 8.640 kayıt birikir. Firebase'in ücretsiz planında depolama sınırlı olduğundan eski kayıtları silmek ya da yazma aralığını uzatmak önerilir.
-7. **Kimlik bilgileri kodun içinde.** Wi-Fi ve Firebase bilgileri ayrı bir `secrets.h` dosyasına taşınıp `.gitignore`'a eklenirse gerçek bilgilerin yanlışlıkla yüklenmesi önlenir.
+- **NodeMCU sıcaklığı yanlış okuyordu.** `cpl_extractField` `"T:"` anahtarını metnin başından aradığı için önce `PKT:` alanının içindeki `"T:"` bulunuyor, Firebase'e sıcaklık yerine paket numarası yazılıyordu. Artık anahtar yalnızca alan başında (metnin başı ya da virgülden sonra) aranıyor.
+- **Wi-Fi'ye bağlanırken LED yanıp sönmüyordu.** LED ters mantıkla (LOW = açık) çalıştığı için `hal_setLED(!digitalRead(...))` satırı durumu değiştirmiyordu; `hal_setLED(digitalRead(...))` olarak düzeltildi.
+- **Pompa aşırı çalışma uyarısı buluta gitmiyordu.** NodeMCU artık Arduino'nun gönderdiği `0x40` bitinden `pumpOvertimeAlert` uyarısını hesaplıyor ve `alerts` düğümüne yazıyor.
+
+### Açık kalanlar
+
+1. **Röle tetikleme yönü kontrol edilmeli.** Kod röleyi `HIGH` ile açıyor. Kullanılan röle modülü `LOW` ile tetikleniyorsa pompa açılışta çalışmaya başlar. Böyle bir modülde `hal_setRelay` ve `hal_initPins` içindeki seviyeler ters çevrilmelidir.
+2. **"Kararsız sensör" durumu hiç bildirilmiyor.** `shl_checkAnalogSensor` içinde `SENSOR_UNSTABLE` atandıktan hemen sonra durum `SENSOR_OK` ile eziliyor.
+3. **Geçmiş kayıtları sınırsız büyüyor.** `history` düğümüne 10 saniyede bir kayıt eklendiği için günde yaklaşık 8.640 kayıt birikir. Firebase'in ücretsiz planında depolama sınırlı olduğundan eski kayıtları silmek ya da yazma aralığını uzatmak önerilir.
+4. **Kimlik bilgileri kodun içinde.** Wi-Fi ve Firebase bilgileri ayrı bir `secrets.h` dosyasına taşınıp `.gitignore`'a eklenirse gerçek bilgilerin yanlışlıkla yüklenmesi önlenir.
 
 ## 11. Rapor
 

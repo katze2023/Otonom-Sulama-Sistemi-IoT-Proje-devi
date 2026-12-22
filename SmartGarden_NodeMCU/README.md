@@ -71,6 +71,7 @@ Yüklemeden önce dosyanın başındaki **BÖLÜM 1** içinde şu dört satırı
 | `gasAlert` | Hata maskesinde `0x80` biti varsa (Arduino kritik gaz bildirdiyse) |
 | `waterLowAlert` | Su seviyesi 200'ün altındaysa |
 | `sensorFaultAlert` | Hata maskesinin ilk 6 bitinden biri varsa (`0x3F`) |
+| `pumpOvertimeAlert` | Hata maskesinde `0x40` biti varsa (pompa aşırı çalışma koruması devrede) |
 | `wifiLostAlert` | Wi-Fi bağlantısı koptuysa |
 
 ## Firebase'e yazılanlar
@@ -87,13 +88,17 @@ Yüklemeden önce dosyanın başındaki **BÖLÜM 1** içinde şu dört satırı
 
 ## Durum LED'i
 
+- Wi-Fi'ye bağlanmaya çalışırken yarım saniyede bir yanıp söner.
 - Wi-Fi bağlantısı kurulunca 3 kez yanıp söner.
 - Her başarılı Firebase yazmasında 1 kez yanıp söner.
 
+## Düzeltilenler
+
+- **Sıcaklık okuma:** Anahtar artık yalnızca alan başında aranıyor. Önceden `"T:"` önce `PKT:` alanının içinde bulunduğu için `temperature` alanına paket numarası yazılıyordu.
+- **Bağlanırken LED:** `hal_setLED(digitalRead(PIN_STATUS_LED))` ile LED Wi-Fi'ye bağlanırken yarım saniyede bir yanıp sönüyor.
+- **Pompa uyarısı:** `pumpOvertimeAlert` hesaplanıyor, seri porta yazılıyor ve Firebase'e gönderiliyor.
+
 ## Bilinen sorunlar
 
-- **Sıcaklık yanlış okunuyor.** `cpl_extractField` `"T:"` anahtarını metnin başından arar ve önce `PKT:` alanının içindeki `"T:"` bulunur. Bu yüzden `temperature` alanına paket numarası yazılır.
-- **Bağlanırken LED yanıp sönmüyor.** `hal_setLED(!digitalRead(PIN_STATUS_LED))` LED'in durumunu değiştirmez; doğrusu `hal_setLED(digitalRead(PIN_STATUS_LED))`.
-- **`pumpOvertimeAlert` kullanılmıyor.** Arduino'nun gönderdiği `0x40` biti uyarıya dönüştürülmüyor ve Firebase'e yazılmıyor.
 - **`history` sınırsız büyüyor.** 10 saniyede bir kayıt eklendiği için günde yaklaşık 8.640 kayıt birikir.
 - `ArduinoJson.h` dahil ediliyor ama kullanılmıyor (JSON için kütüphanenin kendi `FirebaseJson` sınıfı kullanılıyor).

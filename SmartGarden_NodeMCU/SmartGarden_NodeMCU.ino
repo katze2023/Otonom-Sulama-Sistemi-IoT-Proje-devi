@@ -388,7 +388,8 @@ bool net_connectWiFi() {
     }
     delay(500);
     Serial.print(F("."));
-    hal_setLED(!digitalRead(PIN_STATUS_LED)); // Bağlanırken yanıp söner
+    // LED aktif LOW: pin HIGH ise LED sönük, hal_setLED(true) ile yakılır.
+    hal_setLED(digitalRead(PIN_STATUS_LED)); // Bağlanırken yanıp söner
   }
   Serial.println();
   Serial.print(F("[NET] IP: "));
@@ -491,7 +492,9 @@ ParseResult cpl_parsePacket(const String& raw) {
   String content = raw.substring(1, raw.length() - 1);
 
   // Zorunlu alanları kontrol et
-  if (content.indexOf("T:") < 0 || content.indexOf("SOIL:") < 0) {
+  String requiredField;
+  if (!cpl_extractField(content, "T", requiredField) ||
+      !cpl_extractField(content, "SOIL", requiredField)) {
     Serial.println(F("[CPL] HATA: Eksik alan!"));
     return PARSE_INCOMPLETE;
   }
@@ -532,7 +535,14 @@ ParseResult cpl_parsePacket(const String& raw) {
  */
 bool cpl_extractField(const String& src, const char* key, String& out) {
   String searchKey = String(key) + ":";
+
+  // Anahtar yalnızca alan başında (metnin başı ya da virgülden sonra) aranır.
+  // Aksi halde "T:" anahtarı "PKT:" alanının içinde bulunur ve sıcaklık
+  // yerine paket numarası okunur.
   int startIdx = src.indexOf(searchKey);
+  while (startIdx > 0 && src.charAt(startIdx - 1) != ',') {
+    startIdx = src.indexOf(searchKey, startIdx + 1);
+  }
   if (startIdx < 0) return false;
 
   startIdx += searchKey.length();
@@ -688,11 +698,13 @@ bool cll_writeAlerts() {
   json.set("gasAlert",         alertSys.gasAlert);
   json.set("waterLowAlert",    alertSys.waterLowAlert);
   json.set("sensorFaultAlert", alertSys.sensorFaultAlert);
+  json.set("pumpOvertimeAlert", alertSys.pumpOvertimeAlert);
   json.set("wifiLostAlert",    alertSys.wifiLostAlert);
   json.set("anyAlert",         (
-    alertSys.gasAlert         ||
-    alertSys.waterLowAlert    ||
-    alertSys.sensorFaultAlert ||
+    alertSys.gasAlert          ||
+    alertSys.waterLowAlert     ||
+    alertSys.sensorFaultAlert  ||
+    alertSys.pumpOvertimeAlert ||
     alertSys.wifiLostAlert
   ));
   json.set("timestamp", (int)(millis() / 1000));
@@ -745,6 +757,9 @@ void cll_evaluateAlerts() {
   // Sensör arızası (herhangi bir sensör biti set ise)
   alertSys.sensorFaultAlert = (payload.faultMask & 0x3F) != 0;
 
+  // Pompa aşırı çalışma koruması (bit 6 = 0x40)
+  alertSys.pumpOvertimeAlert = (payload.faultMask & 0x40) != 0;
+
   // Uyarı varsa logla
   if (alertSys.gasAlert) {
     Serial.println(F("[ALT] ⚠️  GAZ UYARISI! Ortamda gaz/duman tespit edildi!"));
@@ -755,6 +770,9 @@ void cll_evaluateAlerts() {
   if (alertSys.sensorFaultAlert) {
     Serial.print(F("[ALT] ⚠️  SENSÖR ARIZASI! Mask: 0x"));
     Serial.println(payload.faultMask, HEX);
+  }
+  if (alertSys.pumpOvertimeAlert) {
+    Serial.println(F("[ALT] ⚠️  POMPA AŞIRI ÇALIŞMA KORUMASI DEVREDE!"));
   }
 }
 
